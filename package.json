@@ -1,0 +1,9 @@
+{
+  "name": "codex-animation",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Unofficial Codex boot animations rendered frame by frame",
+  "engines": { "node": ">=20" },
+  "dependencies": { "@napi-rs/canvas": "0.1.100" }
+}

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Codex · 开机动画</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#010204;width:100%;height:100%;overflow:hidden}
+body{display:grid;place-items:center;user-select:none;cursor:none;-webkit-tap-highlight-color:transparent;font:14px/1.4 system-ui,"Microsoft YaHei",sans-serif;color:#ecf3ff}
+video{display:block;object-fit:contain;object-position:center;width:100vw;height:100vh;height:100dvh}
+nav{position:fixed;bottom:max(20px,env(safe-area-inset-bottom));right:max(20px,env(safe-area-inset-right));display:flex;align-items:center;gap:3px;padding:5px;border:1px solid #a0bfff24;background:rgba(10,17,32,.77);border-radius:26px;opacity:0;transform:translateY(5px);pointer-events:none;transition:opacity .25s,transform .25s}
+body.awake{cursor:default}
+body.awake nav,nav:has(:focus-visible){opacity:1;pointer-events:auto;transform:none}
+button{appearance:none;display:grid;place-content:center;background:transparent;border:none;color:#dce7ff;width:40px;height:40px;border-radius:50%;cursor:pointer;transition:background-color .2s,color .2s}
+button:hover,button:focus-visible{color:#fff;background:#9abdff20}
+button:focus-visible{outline:2px solid #c4d6ff;outline-offset:1px}
+button[aria-pressed=true]{color:#87c8ff;background:#6397ff26}
+svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;fill:none}
+[hidden]{display:none!important}
+#warning{position:fixed;max-width:28em;text-align:center;padding:20px}
+@media (prefers-reduced-motion:reduce){nav{transition:none}}
+</style>
+</head>
+<body>
+<video id="movie" autoplay playsinline muted preload="auto" aria-label="Codex 开机动画，蓝紫色光丝汇成云形终端标志，随后出现 Codex 字标。" src="data:video/mp4;base64,{{VIDEO}}"></video>
+<p id="warning" hidden role="alert">当前浏览器无法播放 H.264 视频，请用 Edge 或 Chrome 打开此文件。</p>
+<nav aria-label="播放控制">
+<button id="play" aria-label="暂停" title="暂停（空格）" aria-keyshortcuts="Space">
+<svg viewBox="0 0 24 24"><path id="playIcon" fill="currentColor" stroke="none" d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>
+</button>
+<button id="again" title="重新播放（R）" aria-label="重新播放" aria-keyshortcuts="r"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4.4 9.5A8.2 8.2 0 1 1 5 16"/></svg></button>
+<button id="loop" title="循环播放（L）" aria-pressed="false" aria-label="循环播放" aria-keyshortcuts="l"><svg viewBox="0 0 24 24"><path d="m14 2 4 4-4 4M18 6H8a5 5 0 0 0-5 5v2m7 9-4-4 4-4m-4 4h10a5 5 0 0 0 5-5v-2"/></svg></button>
+<button id="full" title="全屏（F）" aria-label="全屏" aria-keyshortcuts="f"><svg viewBox="0 0 24 24"><path id="fullIcon" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+</nav>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),movie=$('movie'),page=document.documentElement;
+let timer,click;
+function wake(){
+ document.body.classList.add('awake');
+ clearTimeout(timer);
+ timer=setTimeout(()=>document.body.classList.remove('awake'),1750);
+}
+function refresh(){
+ const name=movie.ended?'重播':movie.paused?'播放':'暂停';
+ $('play').title=name+'（空格）';
+ $('play').setAttribute('aria-label',name);
+ $('playIcon').setAttribute('d',movie.paused||movie.ended?'M6 3 21 12 6 21Z':'M6 4h4v16H6zm8 0h4v16h-4z');
+}
+function start(){movie.play().catch(()=>{refresh();wake()})}
+function replay(){movie.currentTime=0;start()}
+function toggle(){if(movie.ended)replay();else if(movie.paused)start();else movie.pause()}
+function repeat(){movie.loop=!movie.loop;$('loop').setAttribute('aria-pressed',String(movie.loop));if(movie.ended&&movie.loop)replay()}
+async function fullscreen(){
+ try{
+   if(document.fullscreenElement)await document.exitFullscreen();
+   else if(page.requestFullscreen)await page.requestFullscreen();
+   else if(movie.webkitEnterFullscreen)movie.webkitEnterFullscreen();
+ }catch{wake()}
+}
+function syncScreen(){
+ const full=!!document.fullscreenElement;
+ const label=full?'退出全屏':'全屏';
+ $('full').title=label+'（F）';$('full').setAttribute('aria-label',label);
+ $('fullIcon').setAttribute('d',full?'M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5':'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5');
+}
+movie.addEventListener('error',()=>{$('warning').hidden=false});
+for(const name of ['play','pause','ended','loadedmetadata'])movie.addEventListener(name,refresh);
+document.addEventListener('fullscreenchange',syncScreen);
+document.addEventListener('pointermove',wake,{passive:true});
+document.addEventListener('pointerdown',wake,{passive:true});
+document.addEventListener('keydown',evt=>{
+ if(evt.altKey||evt.ctrlKey||evt.metaKey||evt.repeat)return;
+ if(evt.key==='Tab'){wake();return}
+ if(evt.target.tagName==='BUTTON'&&evt.target.matches(':focus-visible')&&(evt.code==='Space'||evt.code==='Enter'))return;
+ const handle={Space:toggle,KeyF:fullscreen,KeyR:replay,KeyL:repeat,Enter:fullscreen}[evt.code];
+ if(handle){evt.preventDefault();handle();if(evt.code==='KeyL')wake()}
+});
+$('play').onclick=toggle;$('again').onclick=replay;$('loop').onclick=repeat;$('full').onclick=fullscreen;
+movie.addEventListener('click',()=>{clearTimeout(click);click=setTimeout(toggle,240)});
+movie.addEventListener('dblclick',()=>{clearTimeout(click);fullscreen()});
+if(!page.requestFullscreen&&!movie.webkitEnterFullscreen)$('full').hidden=true;
+if(movie.error)$('warning').hidden=false;
+refresh();
+start();
+</script>
+</body>
+</html>
